@@ -38,11 +38,22 @@ APIs).
 
 ### 2. Search from the terminal
 
+The safe way — keep the key in a git-ignored `.env`:
+
 ```bash
-SAM_GOV_API_KEY=your_key npm run search -- \
-  --title "cloud" --naics 541519 --notice solicitation \
+cp .env.example .env          # then paste your key into .env
+npm run search -- --title "cloud" --naics 541519 --notice solicitation \
   --set-aside totalSmallBusiness --state VA --limit 10
 ```
+
+`npm run search` auto-loads `.env`. Or pass the key inline for a one-off:
+
+```bash
+SAM_GOV_API_KEY=your_key npm run search -- --title "cloud" --limit 10
+```
+
+> Never paste your key into a chat, commit it, or hardcode it. `.env` is
+> git-ignored; regenerate the key on sam.gov to revoke access instantly.
 
 ### 3. Or drive it from agent code — the "workspace" model
 

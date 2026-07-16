@@ -13,7 +13,7 @@
   },
   "scripts": {
     "bridge": "node src/cli.js",
-    "search": "node src/samgov-cli.js",
+    "search": "node --env-file-if-exists=.env src/samgov-cli.js",
     "test": "node --test",
     "start": "node src/cli.js"
   },
