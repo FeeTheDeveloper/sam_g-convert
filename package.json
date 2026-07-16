@@ -8,10 +8,12 @@
     ".": "./src/index.js"
   },
   "bin": {
-    "account-bridge": "src/cli.js"
+    "account-bridge": "src/cli.js",
+    "samgov-search": "src/samgov-cli.js"
   },
   "scripts": {
     "bridge": "node src/cli.js",
+    "search": "node src/samgov-cli.js",
     "test": "node --test",
     "start": "node src/cli.js"
   },

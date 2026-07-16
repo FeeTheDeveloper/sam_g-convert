@@ -1,6 +1,111 @@
 # sam_g-convert — Custom Account Connector
 
-A **custom connector** that lets an agent act on a website account **only while the
+A **custom connector** that lets an agent act on a website account with the same
+access the signed-in user has — without storing a password.
+
+It ships with two connectors:
+
+1. **[SAM.gov opportunities agent](#samgov-search-your-contract-opportunities)** —
+   search federal **contract opportunities** on your SAM.gov workspace. *(This is
+   the one for `sam.gov`.)*
+2. **[Generic session bridge](#generic-session-bridge)** — for arbitrary sites,
+   reuse the browser's live session while you're logged in on your device.
+
+---
+
+## SAM.gov: search your contract opportunities
+
+**Activate an agent against your signed-in SAM.gov account and let it search
+contract opportunities on your behalf.**
+
+SAM.gov protects its site session (HttpOnly cookies + CSRF), so an agent can't
+ride your browser login. Instead SAM.gov gives every signed-in account a
+**personal API key** for exactly this purpose — it *is* your account's
+authorization for an agent, and you can regenerate it at any time to cut the agent
+off. This is the official, supported path (the SAM.gov site itself runs on these
+APIs).
+
+> **Heads up on your URL.** The link you used —
+> `sam.gov/search/?...&index=cfda` — is the **Assistance Listings (CFDA)** index
+> (grants), not contracts. Contract opportunities are `index=opp`. This connector
+> targets **contract opportunities** via the official *Get Opportunities* API.
+
+### 1. Get your API key (this is "logging in + activating the agent")
+
+1. Sign in at [sam.gov](https://sam.gov) on your device.
+2. Open **Account Details** (top-right, your name) → **API Key** → generate/copy.
+3. Give it to the agent as the `SAM_GOV_API_KEY` environment variable.
+
+### 2. Search from the terminal
+
+```bash
+SAM_GOV_API_KEY=your_key npm run search -- \
+  --title "cloud" --naics 541519 --notice solicitation \
+  --set-aside totalSmallBusiness --state VA --limit 10
+```
+
+### 3. Or drive it from agent code — the "workspace" model
+
+```js
+import { SamGovAgent } from 'sam_g-convert';
+
+// Your workspace: the contracts you care about + saved searches.
+const agent = new SamGovAgent({
+  defaults: { naics: ['541512', '541519'], setAside: 'totalSmallBusiness', state: 'VA' },
+  savedSearches: {
+    cloudWork: { title: 'cloud', noticeType: ['solicitation', 'combined'] },
+    sourcesSought: { noticeType: 'sourcesSought' },
+  },
+});
+
+agent.activate(process.env.SAM_GOV_API_KEY); // turn the agent on
+
+const res = await agent.runSavedSearch('cloudWork');
+console.log(`${res.totalRecords} matches`);
+for (const opp of res.opportunities) {
+  console.log(opp.title, '—', opp.responseDeadline, '—', opp.uiLink);
+}
+
+agent.deactivate(); // turn it off; the agent can no longer touch the account
+```
+
+Or use the low-level client directly:
+
+```js
+import { SamGovClient } from 'sam_g-convert';
+const client = new SamGovClient({ apiKey: process.env.SAM_GOV_API_KEY });
+for await (const opp of client.iterateOpportunities({ naics: '541512' }, 200)) {
+  console.log(opp.title);
+}
+```
+
+### Filters
+
+| Friendly arg | API param | Notes |
+| --- | --- | --- |
+| `title` | `title` | keyword(s) in the title |
+| `postedFrom` / `postedTo` | `postedFrom` / `postedTo` | `MM/dd/yyyy`, **required by SAM.gov**, range ≤ 1 year (defaults to last 30 days) |
+| `noticeType` | `ptype` | `solicitation, presolicitation, combined, sourcesSought, specialNotice, award, justification, intentToBundle, saleOfSurplus` |
+| `naics` | `ncode` | NAICS code(s) |
+| `classificationCode` | `ccode` | Product/Service (PSC) code(s) |
+| `setAside` | `typeOfSetAside` | `totalSmallBusiness, eightA, hubzone, sdvosb, wosb, edwosb, …` |
+| `state` / `zip` | `state` / `zip` | place of performance |
+| `department` / `subtier` | `deptname` / `subtier` | agency |
+| `solicitationNumber` / `noticeId` | `solnum` / `noticeid` | |
+| `status` | `status` | `active, inactive, archived, cancelled` |
+
+**Rate limits:** personal (non-federal) API keys are rate-limited per day; a `429`
+surfaces as a clear "rate limit reached" error. **Security:** the key lives only in
+your environment/`SAM_GOV_API_KEY` — never commit it; regenerate it on sam.gov to
+revoke agent access instantly.
+
+Reference: [Get Opportunities Public API](https://open.gsa.gov/api/get-opportunities-public-api/).
+
+---
+
+## Generic session bridge
+
+A connector that lets an agent act on **any** website account **only while the
 user is logged in on their device**. It gives the agent the same full account
 access the logged-in user has in their own browser, and revokes that access the
 moment the user logs out, the session expires, or the device goes offline.
@@ -117,6 +222,9 @@ npm test    # node --test — session + connector unit tests
 
 ```
 src/
+  samgov.js      SamGovClient — official Get Opportunities API client
+  workspace.js   SamGovAgent — activate + saved searches ("my workspace")
+  samgov-cli.js  CLI: search contract opportunities
   session.js     SessionStore — device binding, heartbeat TTL, revoke
   connector.js   AccountConnector — authenticated, origin-pinned requests
   bridge.js      localhost HTTP bridge (browser <-> agent)
@@ -125,6 +233,7 @@ src/
 browser/
   session-bridge.user.js   captures the live session while logged in
 test/
+  samgov.test.js
   session.test.js
   connector.test.js
 ```
