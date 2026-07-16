@@ -1,0 +1,22 @@
+{
+  "name": "sam_g-convert",
+  "version": "0.1.0",
+  "description": "Session-bound custom connector that lets an agent access a website account while the user is logged in on their device.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "bin": {
+    "account-bridge": "src/cli.js"
+  },
+  "scripts": {
+    "bridge": "node src/cli.js",
+    "test": "node --test",
+    "start": "node src/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
